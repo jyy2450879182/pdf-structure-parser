@@ -52,7 +52,8 @@
 | `markdown` | 可直接渲染的 Markdown 表格 |
 | `n_rows` / `n_cols` | 行列数 |
 | `caption` | 最近且距离合理的 `Table/表` 题注 |
-| `page` / `bbox` | 表格区域位置 |
+| `continued` / `pages` | 跨页续表标记与涉及页号；未跨页时字段缺省 |
+| `page` / `bbox` | 表格区域位置（跨页时 bbox 为各段并集） |
 
 ## quality
 

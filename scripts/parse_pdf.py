@@ -887,6 +887,50 @@ def ocr_page_lines(page, page_no, dpi=200):
         return []
 
 
+def _caption_key(text):
+    t = (text or "").lower()
+    t = re.sub(r"\(?\s*(continued|cont\.?|续|续表)\s*\)?", "", t)
+    m = re.match(r"\s*(?:table|表)\s*([0-9]+[a-z]?)", t)
+    return m.group(1) if m else ""
+
+
+def merge_continued_tables(tables, page_sizes):
+    """Join a table that continues on the next page.
+
+    A continuation is only accepted when it is unambiguous: same column count and
+    either the same table number, or the previous part ends at the bottom of its
+    page while the next part starts at the top of the following page. A repeated
+    header row is dropped instead of being duplicated in the middle of the table.
+    """
+    merged = []
+    for table in tables:
+        prev = merged[-1] if merged else None
+        take = False
+        if prev and prev["n_cols"] == table["n_cols"]:
+            key_prev = _caption_key(prev.get("caption", ""))
+            key_cur = _caption_key(table.get("caption", ""))
+            same_number = bool(key_prev) and key_prev == key_cur
+            h_prev = page_sizes.get(prev["page"], (0, 0))[1] or 1
+            h_cur = page_sizes.get(table["page"], (0, 0))[1] or 1
+            flows = (table["page"] == prev["page"] + 1
+                     and prev["bbox"][3] > h_prev * 0.82
+                     and table["bbox"][1] < h_cur * 0.18)
+            take = same_number or flows
+        if take:
+            rows = list(table["rows"])
+            if rows and prev["rows"] and rows[0] == prev["rows"][0]:
+                rows = rows[1:]                      # repeated header
+            prev["rows"].extend(rows)
+            prev["n_rows"] = len(prev["rows"])
+            prev["markdown"] = table_to_markdown(prev["rows"])
+            prev["continued"] = True
+            prev["pages"] = prev.get("pages", [prev["page"]]) + [table["page"]]
+            prev["bbox"] = bbox_union(prev["bbox"], table["bbox"])
+            continue
+        merged.append(table)
+    return merged
+
+
 def attach_captions(regions, captions):
     """Attach the nearest Figure/Table caption sitting just above or below a region."""
     out = []
@@ -1164,6 +1208,9 @@ def parse(path, render=False, ocr="auto"):
                         item["caption"] = b["text"]
                         break
             tables_out.append(item)
+
+    page_sizes = {p["index"]: (p["width"], p["height"]) for p in pages_meta}
+    tables_out = merge_continued_tables(tables_out, page_sizes)
 
     for page_no, figs in page_figures.items():
         for f in figs:
