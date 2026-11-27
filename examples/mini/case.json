@@ -1,0 +1,14 @@
+{
+  "case_id": "example-mini-columns",
+  "task": "示意用例：一页双栏小样本，用于演示 Skill 的输入输出形状。",
+  "material": {
+    "paper": "mini-columns.pdf",
+    "note": "由 scripts/make_mini_example.py 现场生成，不含任何正式案例内容。"
+  },
+  "output_contract": {
+    "markdown": "全文 Markdown，按阅读顺序",
+    "sections": "章节层级",
+    "tables": "表格结构化结果",
+    "evidence": "每条结果的页码与坐标"
+  }
+}
