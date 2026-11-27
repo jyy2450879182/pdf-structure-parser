@@ -210,6 +210,76 @@ def contract_value(name, document, markdown):
     return markdown
 
 
+def build_summary(result):
+    """A short human-readable hand-off note next to result.json.
+
+    The judge and any human reviewer start here: what was parsed, what was found,
+    what is uncertain, and where the evidence lives.
+    """
+    meta = result.get("metadata") or {}
+    quality = result.get("quality") or {}
+    status = result.get("status") or {}
+    lines = ["# 解析摘要", ""]
+    lines.append("- 文件: `%s`" % (result.get("input", {}).get("pdf") or "(未找到)"))
+    lines.append("- 案例: `%s`" % result.get("case_id"))
+    lines.append("- 页数: %s · 后端: `%s` · 用时: %ss"
+                 % (len(result.get("pages") or []), result.get("backend"),
+                    result.get("parse_seconds")))
+    lines.append("- 状态: **%s**" % status.get("state"))
+    if status.get("reasons"):
+        for reason in status["reasons"]:
+            lines.append("  - %s" % reason)
+    lines.append("")
+    lines.append("## 识别到的结构")
+    lines.append("")
+    lines.append("| 章节 | 表格 | 图 | 公式 | 参考文献 | 正文块 |")
+    lines.append("|---|---|---|---|---|---|")
+    lines.append("| %d | %d | %d | %d | %d | %d |" % (
+        len(result.get("sections") or []), len(result.get("tables") or []),
+        len(result.get("figures") or []), len(result.get("equations") or []),
+        len(result.get("references") or []), len(result.get("blocks") or [])))
+    lines.append("")
+    if meta.get("title"):
+        lines.append("- 标题: %s" % meta["title"])
+    if meta.get("authors"):
+        lines.append("- 作者: %s" % "; ".join(meta["authors"][:6]))
+    if meta.get("doi") or meta.get("arxiv_id"):
+        lines.append("- 标识: doi=%s arxiv=%s" % (meta.get("doi", ""), meta.get("arxiv_id", "")))
+    lines.append("")
+    lines.append("## 质量与边界")
+    lines.append("")
+    lines.append("- 坐标来源: `%s`" % quality.get("coordinates"))
+    lines.append("- 单栏/双栏页数: %s / %s" % (quality.get("single_column_pages"),
+                                              quality.get("two_column_pages")))
+    lines.append("- 跨栏可疑块: %s" % quality.get("cross_column_blocks"))
+    if quality.get("pages_without_text"):
+        lines.append("- 无文字层页: %s" % quality["pages_without_text"])
+    if quality.get("ocr_pages"):
+        lines.append("- OCR 页: %s（可能有识别错误）" % quality["ocr_pages"])
+    if quality.get("tables_detected") == 0:
+        lines.append("- 未检出表格：表格区域文字以 `table_text` 保留，未做结构重建")
+    for warning in (result.get("warnings") or [])[:6]:
+        lines.append("- 提示: %s" % warning)
+    lines.append("")
+    declared = (result.get("contract_fields") or {}).get("declared") or []
+    if declared:
+        unfilled = (result.get("contract_fields") or {}).get("unfilled") or []
+        lines.append("## 契约字段")
+        lines.append("")
+        lines.append("- 声明 %d 个：%s" % (len(declared), ", ".join(declared)))
+        lines.append("- 未填充：%s" % (", ".join(unfilled) if unfilled else "无"))
+        lines.append("")
+    lines.append("## 证据")
+    lines.append("")
+    lines.append("每个块、表、图、公式、参考文献都带 `page + bbox`：")
+    lines.append("- 全文：`parsed.md`")
+    lines.append("- 结构化：`result.json`")
+    lines.append("- 逐条定位：`evidence.jsonl`")
+    lines.append("")
+    lines.append("> 读不出的内容不做补写；`partial` 表示结果可用但存在明确边界。")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", default="/input/case.json")
@@ -295,6 +365,24 @@ def main(argv=None):
     with open(os.path.join(args.out, "evidence.jsonl"), "w", encoding="utf-8") as fh:
         for row in result["evidence"]:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as fh:
+        fh.write(build_summary(result))
+
+    if args.render_pages > 0 and pdf_path:
+        try:
+            import pymupdf
+            doc = pymupdf.open(pdf_path)
+            preview_dir = os.path.join(args.out, "previews")
+            os.makedirs(preview_dir, exist_ok=True)
+            for index in range(min(args.render_pages, doc.page_count)):
+                pix = doc.load_page(index).get_pixmap(dpi=110)
+                pix.save(os.path.join(preview_dir, "p%03d.png" % (index + 1)))
+            result["previews"] = {"dir": "previews",
+                                  "pages": min(args.render_pages, doc.page_count)}
+        except Exception as exc:
+            result["warnings"].append("page preview rendering skipped: %s" % exc)
+            with open(os.path.join(args.out, "result.json"), "w", encoding="utf-8") as fh:
+                json.dump(result, fh, ensure_ascii=False, indent=1)
 
     print(json.dumps({
         "case_id": result["case_id"],

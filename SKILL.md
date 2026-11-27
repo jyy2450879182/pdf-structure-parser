@@ -46,8 +46,17 @@ python3 <skill>/scripts/selftest.py
 | 文件 | 内容 |
 |---|---|
 | `result.json` | 主结果：`case_id` + 契约字段 + 完整结构化文档 + 证据 |
+| `summary.md` | 一页纸摘要：页数、后端、状态、结构统计、质量与边界、契约填充情况 |
 | `parsed.md` | 按阅读顺序渲染的 Markdown（人看、评委看） |
 | `evidence.jsonl` | 每个元素一行：`id / type / page / bbox / quote` |
+
+需要人工核对版面时，可额外渲染前几页：
+
+```bash
+python3 scripts/parse_case.py --case /input/case.json --out /app/output --render-pages 3
+```
+
+页图写到 `output/previews/pNNN.png`，`result.json.previews` 记录页数。
 
 ## 输入
 
