@@ -1246,15 +1246,26 @@ def parse(path, render=False, ocr="auto"):
             if b["type"] == "heading" and strip_accents(b["text"]).lower().strip(" .:") == "abstract":
                 abstract_block = b
                 break
-        y_from = title_block["bbox"][3] if title_block else 0.0
-        y_to = abstract_block["bbox"][1] if abstract_block else pages_meta[0]["height"] * 0.6
+        # a title split over two blocks means the zone starts below the last of them
+        title_parts = [b for b in first_page
+                       if b["text"].strip() and b["text"].strip() in title]
+        y_from = max((b["bbox"][3] for b in title_parts), default=None)
+        if y_from is None:
+            y_from = title_block["bbox"][3] if title_block else 0.0
+        y_to = abstract_block["bbox"][1] if abstract_block else \
+            y_from + pages_meta[0]["height"] * 0.30
         for b in first_page:
             if b is title_block or b["bbox"][1] < y_from - 2 or b["bbox"][1] > y_to:
                 continue
             text = b["text"].strip()
-            if len(text) > 140 or text.lower().startswith(("provided proper", "arXiv")):
+            if len(text) > 120 or text.lower().startswith(("provided proper", "arxiv")):
                 continue
-            if b["type"] in ("paragraph", "author") and re.search(r"[A-Z]", text):
+            name_like = bool(re.search(r"([A-Z][\w'’.\-]+[ ]){1,3}[A-Z][\w'’.\-]+", text)) \
+                or "@" in text or "∗" in text or "†" in text
+            affil_like = bool(re.search(
+                r"(University|Institute|Department|College|Laborator|Research|School|Academy|"
+                r"Google|Microsoft|Meta|OpenAI|Inc\.|Ltd)", text, re.I))
+            if b["type"] in ("paragraph", "author") and (name_like or affil_like):
                 authors.append(text)
             if len(authors) >= 12:
                 break

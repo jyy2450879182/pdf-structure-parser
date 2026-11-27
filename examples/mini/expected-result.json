@@ -1,0 +1,303 @@
+{
+ "_note": "示例输出（示意）：由 examples/mini/mini-columns.pdf 生成，仅用于说明字段形状，不是任何正式案例的答案。",
+ "case_id": "example-mini-columns",
+ "status": {
+  "state": "ok",
+  "reasons": []
+ },
+ "metadata": {
+  "title": "Mini two-column sample (generated, not a real case)",
+  "authors": [],
+  "abstract": "",
+  "doi": "",
+  "arxiv_id": ""
+ },
+ "sections": [
+  {
+   "id": "s001",
+   "level": 1,
+   "title": "Mini two-column sample (generated, not a real case)",
+   "page": 1,
+   "block_id": "b0001",
+   "parent": null
+  },
+  {
+   "id": "s002",
+   "level": 1,
+   "title": "1 Introduction",
+   "page": 1,
+   "block_id": "b0002",
+   "parent": null
+  },
+  {
+   "id": "s003",
+   "level": 1,
+   "title": "3 Results",
+   "page": 1,
+   "block_id": "b0003",
+   "parent": null
+  },
+  {
+   "id": "s004",
+   "level": 1,
+   "title": "4 Conclusion",
+   "page": 1,
+   "block_id": "b0009",
+   "parent": null
+  }
+ ],
+ "blocks_sample": [
+  {
+   "id": "b0001",
+   "page": 1,
+   "bbox": [
+    60.0,
+    56.0,
+    362.7,
+    73.9
+   ],
+   "type": "heading",
+   "level": 1,
+   "text": "Mini two-column sample (generated, not a real case)",
+   "size": 13.0,
+   "bold": false,
+   "lines": 1,
+   "font": "Helvetica",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     60.0,
+     56.0,
+     362.7,
+     73.9
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  },
+  {
+   "id": "b0002",
+   "page": 1,
+   "bbox": [
+    60.0,
+    97.2,
+    140.0,
+    113.7
+   ],
+   "type": "heading",
+   "level": 1,
+   "text": "1 Introduction",
+   "size": 12.0,
+   "bold": true,
+   "lines": 1,
+   "font": "Helvetica-Bold",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     60.0,
+     97.2,
+     140.0,
+     113.7
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  },
+  {
+   "id": "b0003",
+   "page": 1,
+   "bbox": [
+    320.0,
+    113.2,
+    373.4,
+    129.7
+   ],
+   "type": "heading",
+   "level": 1,
+   "text": "3 Results",
+   "size": 12.0,
+   "bold": true,
+   "lines": 1,
+   "font": "Helvetica-Bold",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     320.0,
+     113.2,
+     373.4,
+     129.7
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  },
+  {
+   "id": "b0004",
+   "page": 1,
+   "bbox": [
+    60.0,
+    116.3,
+    263.6,
+    128.7
+   ],
+   "type": "paragraph",
+   "level": 0,
+   "text": "Column detection must survive spanning elements.",
+   "size": 9.0,
+   "bold": false,
+   "lines": 1,
+   "font": "Helvetica",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     60.0,
+     116.3,
+     263.6,
+     128.7
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  },
+  {
+   "id": "b0005",
+   "page": 1,
+   "bbox": [
+    60.0,
+    132.3,
+    280.6,
+    144.7
+   ],
+   "type": "paragraph",
+   "level": 0,
+   "text": "A naive projection merges the two columns whenever a",
+   "size": 9.0,
+   "bold": false,
+   "lines": 1,
+   "font": "Helvetica",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     60.0,
+     132.3,
+     280.6,
+     144.7
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  },
+  {
+   "id": "b0006",
+   "page": 1,
+   "bbox": [
+    60.0,
+    132.3,
+    513.1,
+    160.7
+   ],
+   "type": "caption",
+   "level": 0,
+   "text": "Table 1 reports the measured coverage on three wide footnote crosses the gutter. The occupancy grid",
+   "size": 9.0,
+   "bold": false,
+   "lines": 2,
+   "font": "Helvetica",
+   "evidence": {
+    "page": 1,
+    "bbox": [
+     60.0,
+     132.3,
+     513.1,
+     160.7
+    ],
+    "method": "text-layer-bbox",
+    "backend": "pymupdf"
+   }
+  }
+ ],
+ "tables": [
+  {
+   "id": "t001",
+   "page": 1,
+   "n_rows": 4,
+   "n_cols": 3,
+   "markdown": "| Document | Pages | Coverage |\n| --- | --- | --- |\n| two-column paper | 8 | 98% |\n| scanned report | 12 | 71% |\n| preprint | 4 | 96% |",
+   "bbox": [
+    60.0,
+    572.0,
+    370.0,
+    636.0
+   ]
+  }
+ ],
+ "figures": [],
+ "equations": [],
+ "references": [],
+ "quality": {
+  "coordinates": "real",
+  "cross_column_blocks": 0,
+  "tables_detected": 1,
+  "single_column_pages": 1,
+  "two_column_pages": 0
+ },
+ "evidence_sample": [
+  {
+   "id": "b0001",
+   "type": "heading",
+   "page": 1,
+   "bbox": [
+    60.0,
+    56.0,
+    362.7,
+    73.9
+   ],
+   "quote": "Mini two-column sample (generated, not a real case)"
+  },
+  {
+   "id": "b0002",
+   "type": "heading",
+   "page": 1,
+   "bbox": [
+    60.0,
+    97.2,
+    140.0,
+    113.7
+   ],
+   "quote": "1 Introduction"
+  },
+  {
+   "id": "b0003",
+   "type": "heading",
+   "page": 1,
+   "bbox": [
+    320.0,
+    113.2,
+    373.4,
+    129.7
+   ],
+   "quote": "3 Results"
+  },
+  {
+   "id": "b0004",
+   "type": "paragraph",
+   "page": 1,
+   "bbox": [
+    60.0,
+    116.3,
+    263.6,
+    128.7
+   ],
+   "quote": "Column detection must survive spanning elements."
+  }
+ ],
+ "contract_fields": {
+  "declared": [
+   "markdown",
+   "sections",
+   "tables",
+   "evidence"
+  ],
+  "unfilled": []
+ }
+}

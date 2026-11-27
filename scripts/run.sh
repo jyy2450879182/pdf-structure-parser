@@ -12,8 +12,14 @@ CASE="${1:-/input/case.json}"
 OUT="${2:-/app/output}"
 
 PY=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1; then PY="$candidate"; break; fi
+# `command -v` alone is not enough: on Windows, python3 can resolve to the
+# Microsoft Store stub, which exists but exits non-zero without running anything.
+# Every candidate must actually execute a trivial script.
+for candidate in python3 python py; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "import sys" >/dev/null 2>&1; then
+    PY="$candidate"
+    break
+  fi
 done
 
 if [ -z "$PY" ]; then
