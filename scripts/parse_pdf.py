@@ -437,12 +437,13 @@ def detect_columns(boxes, page_width, page_height=None):
     return bands
 
 
-def reading_order(lines, page_width, page_height=None):
+def reading_order(lines, page_width, page_height=None, bands=None):
     """Order lines by column, treating full-width lines as section barriers."""
     if not lines:
         return []
-    boxes = [ln.bbox for ln in lines]
-    bands = detect_columns(boxes, page_width, page_height)
+    if bands is None:
+        boxes = [ln.bbox for ln in lines]
+        bands = detect_columns(boxes, page_width, page_height)
     if len(bands) == 1:
         return sorted(lines, key=lambda l: (round(l.bbox[1], 1), l.bbox[0]))
 
@@ -521,9 +522,11 @@ def assemble_paragraphs(ordered_lines):
                 continue
             prev = (math_text(group[idx - 1]) if mathish else group[idx - 1].text).rstrip()
             if HYPHEN_END.search(prev) and piece[:1].islower():
-                text = text[:-1].rstrip() + piece      # rejoin hyphenated word
+                # keep the hyphen: "self-attention" broken at the hyphen must not
+                # become "selfattention", and a syllabic break is still printable
+                text = text.rstrip() + piece
             elif text.endswith(("-", "‐", "–")) and piece[:1].islower():
-                text = text[:-1] + piece
+                text = text.rstrip() + piece
             else:
                 text = text + " " + piece
         bbox = group[0].bbox
@@ -736,7 +739,11 @@ def table_to_markdown(rows):
 
 
 def _merge_boxes(boxes, pad):
-    """Union-find merge of padded boxes; returns merged rects."""
+    """Union-find merge of padded boxes.
+
+    Returns a list of (rect, member_indices) so callers can tell a dense figure
+    (many paths) from a page of loose rules that happen to touch.
+    """
     if not boxes:
         return []
     padded = [[b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad] for b in boxes]
@@ -761,19 +768,20 @@ def _merge_boxes(boxes, pad):
         box = padded[idxs[0]]
         for i in idxs[1:]:
             box = bbox_union(box, padded[i])
-        merged.append(box)
+        merged.append((box, idxs))
     return merged
 
 
 def extract_figure_regions(page, page_width, page_height):
     """Vector/bitmap figure regions on a page.
 
-    CVPR-style papers draw their plots as vector paths, so image blocks alone
-    miss most figures. Drawings are clustered into regions; tiny rules and table
-    borders are filtered out by area, and figure-internal labels are later
-    excluded from the body text stream.
+    CVPR-style papers draw plots as vector paths, so image blocks alone miss most
+    figures. Drawings are clustered into regions, and a region only counts as a
+    figure when it holds an actual image or a dense set of paths: page furniture
+    (rules, underlines, table borders) also produces drawings, and counting those
+    would report hundreds of fake figures on a long manual.
     """
-    rects, count = [], 0
+    rects, n_paths, n_images = [], 0, 0
     try:
         drawings = page.get_drawings()
     except Exception:
@@ -783,23 +791,27 @@ def extract_figure_regions(page, page_width, page_height):
         if r is None:
             continue
         w, h = r.width, r.height
-        if w < 1.5 and h < 1.5:          # dots / hairlines
+        if w < 2.0 and h < 2.0:          # dots / hairlines
             continue
         rects.append([r.x0, r.y0, r.x1, r.y1])
-        count += 1
+        n_paths += 1
     for block in page.get_text("dict").get("blocks", []):
         if block.get("type") == 1:
             rects.append(list(block["bbox"]))
+            n_images += 1
     if not rects:
         return []
     merged = _merge_boxes(rects, pad=10.0)
     page_area = max(1.0, page_width * page_height)
     regions = []
-    for box in merged:
+    for box, members in merged:
         area = bbox_area(box)
-        if area < page_area * 0.012:
+        if area < page_area * 0.015 or area > page_area * 0.80:
             continue
-        if (box[2] - box[0]) < page_width * 0.12:
+        if (box[2] - box[0]) < page_width * 0.15:
+            continue
+        dense = len(members) >= 20 or n_images > 0
+        if not dense:
             continue
         regions.append([round(v, 1) for v in box])
     regions.sort(key=lambda b: (b[1], b[0]))
@@ -988,16 +1000,43 @@ def parse(path, render=False, ocr="auto"):
 
     all_paragraphs = []
     page_column_counts = {}
+    page_bands = {}
     for page_no in sorted(pages_lines):
         lines = pages_lines[page_no]
         if not lines:
             page_column_counts[page_no] = 0
             continue
+        bands = detect_columns([l.bbox for l in lines], pages_meta[page_no - 1]["width"],
+                               pages_meta[page_no - 1]["height"])
+        page_bands[page_no] = bands
+
+    # A page whose own geometry is ambiguous (a big figure, a wide table) can be
+    # misread as single-column inside an otherwise two-column paper, which is
+    # exactly where left and right column lines start merging. When most pages
+    # agree on a gutter, ambiguous pages adopt that gutter.
+    two_col_pages = [p for p, b in page_bands.items() if len(b) == 2]
+    one_col_pages = [p for p, b in page_bands.items() if len(b) == 1]
+    if two_col_pages and len(two_col_pages) >= max(2, 0.6 * len(page_bands)):
+        gutter = statistics.median(b[1] for p in two_col_pages for b in [page_bands[p][0]])
+        for page_no in list(one_col_pages):
+            lines = pages_lines[page_no]
+            right_start = [ln for ln in lines if ln.bbox[0] >= gutter - 10]
+            if len(right_start) < 5:
+                continue
+            widths = [ln.bbox[2] - ln.bbox[0] for ln in lines]
+            left_edge = min((ln.bbox[0] for ln in lines), default=0.0)
+            right_edge = max((ln.bbox[2] for ln in lines), default=pages_meta[page_no - 1]["width"])
+            page_bands[page_no] = [(left_edge, gutter), (gutter, right_edge)]
+
+    for page_no in sorted(pages_lines):
+        lines = pages_lines[page_no]
+        if not lines:
+            page_column_counts[page_no] = 0
+            continue
+        bands = page_bands.get(page_no) or [(0.0, pages_meta[page_no - 1]["width"])]
+        page_column_counts[page_no] = len(bands)
         ordered = reading_order(lines, pages_meta[page_no - 1]["width"],
-                                pages_meta[page_no - 1]["height"])
-        page_column_counts[page_no] = len(detect_columns(
-            [l.bbox for l in ordered], pages_meta[page_no - 1]["width"],
-            pages_meta[page_no - 1]["height"]))
+                                pages_meta[page_no - 1]["height"], bands=bands)
         all_paragraphs.extend(assemble_paragraphs(ordered))
 
     body_size = body_font_size(all_paragraphs)
@@ -1220,6 +1259,19 @@ def parse(path, render=False, ocr="auto"):
             if len(authors) >= 12:
                 break
 
+    # A body block that straddles the gutter on a multi-column page is the
+    # signature of a column merge; report the count instead of hiding it.
+    cross_column = []
+    for b in blocks:
+        bands = page_bands.get(b["page"]) or []
+        if len(bands) < 2 or b["type"] in ("table", "table_text", "figure_text", "caption",
+                                           "author", "heading", "equation"):
+            continue
+        col_width = max(band[1] - band[0] for band in bands)
+        # wider than a column and positioned across the gutter: a merged block
+        if (b["bbox"][2] - b["bbox"][0]) > col_width * 1.15:
+            cross_column.append(b["id"])
+
     total_chars = sum(p["char_count"] for p in pages_meta)
     no_text_pages = [p["index"] for p in pages_meta if p["char_count"] < 30]
     quality = {
@@ -1234,6 +1286,8 @@ def parse(path, render=False, ocr="auto"):
         "ocr_pages": ocr_pages,
         "coordinates": "real" if backend in ("pymupdf", "pdfplumber") else "synthetic",
         "body_font_size": body_size,
+        "cross_column_blocks": len(cross_column),
+        "cross_column_examples": cross_column[:10],
         "single_column_pages": sum(1 for v in page_column_counts.values() if v <= 1),
         "two_column_pages": sum(1 for v in page_column_counts.values() if v == 2),
         "multi_column_pages": sum(1 for v in page_column_counts.values() if v > 2),
@@ -1261,6 +1315,11 @@ def parse(path, render=False, ocr="auto"):
         state = "partial"
         reasons = ["no layout backend (PyMuPDF/pdfplumber missing): reading order is line-based and "
                    "bbox values are synthetic, so verify positions against the PDF"]
+    elif blocks and len(cross_column) > max(3, 0.08 * len(blocks)):
+        state = "partial"
+        reasons = ["%d body blocks straddle the column gutter (pages %s): reading order may mix "
+                   "columns there" % (len(cross_column),
+                                      sorted({b["page"] for b in blocks if b["id"] in set(cross_column)})[:5])]
     elif quality["text_coverage"] < 0.05:
         state, reasons = "partial", ["very low text coverage"]
 

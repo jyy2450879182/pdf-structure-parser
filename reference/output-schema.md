@@ -65,6 +65,8 @@
 | `ocr_pages` | 走 OCR 的页号 |
 | `single_column_pages` / `two_column_pages` / `multi_column_pages` | 版式统计 |
 | `coordinates` | `real`（来自 PyMuPDF/pdfplumber 的真实 bbox）或 `synthetic`（纯文本后端，坐标只为排序占位） |
+| `cross_column_blocks` | 比一栏更宽、疑似跨栏合并的正文块数量；超过 8% 时 `status` 降为 `partial` |
+| `cross_column_examples` | 上述块 id 的样例，便于定位页号 |
 | `body_font_size` | 正文主字号 |
 
 ## 为什么同时给 markdown 与 full_text

@@ -89,6 +89,10 @@ def run_checks(result, case=None):
     if quality.get("coordinates") == "synthetic":
         add("synthetic_coords_flagged", state == "partial",
             "bbox is synthetic; status must be partial so the reader knows")
+    cross = quality.get("cross_column_blocks") or 0
+    blocks_n = max(1, len(blocks))
+    add("column_merge_flagged", cross <= max(3, 0.08 * blocks_n) or state == "partial",
+        "%d blocks straddle the gutter" % cross)
 
     if case is not None:
         add("case_matched", True, "case.json was readable")
