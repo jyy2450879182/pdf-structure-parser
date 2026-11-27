@@ -825,7 +825,16 @@ def ocr_page_lines(page, page_no, dpi=200):
         import pytesseract
         from PIL import Image
         image = Image.open(io.BytesIO(png_bytes))
-        data = pytesseract.image_to_data(image, lang="eng", output_type=pytesseract.Output.DICT)
+        lang = "eng"
+        try:
+            available = set(pytesseract.get_languages(config=""))
+            if {"chi_sim", "eng"} <= available:
+                lang = "chi_sim+eng"
+            elif "chi_sim" in available:
+                lang = "chi_sim"
+        except Exception:
+            pass
+        data = pytesseract.image_to_data(image, lang=lang, output_type=pytesseract.Output.DICT)
         lines, buf, box = [], [], None
         for i, word in enumerate(data.get("text", [])):
             word = (word or "").strip()
@@ -1023,7 +1032,9 @@ def parse(path, render=False, ocr="auto"):
             "text": p["text"], "size": p["size"], "bold": p["bold"],
             "lines": p["lines"], "font": p["font"],
             "evidence": {"page": p["page"], "bbox": p["bbox"],
-                         "method": "text-layer-bbox", "backend": backend},
+                         "method": "text-layer-bbox" if backend in ("pymupdf", "pdfplumber")
+                         else "synthetic-line-order",
+                         "backend": backend},
         })
 
     # Reference entries wrap across lines and are frequently broken into separate
@@ -1221,6 +1232,7 @@ def parse(path, render=False, ocr="auto"):
         "sections_detected": len(sections),
         "header_footer_lines_removed": sum(len(v) for v in dropped.values()),
         "ocr_pages": ocr_pages,
+        "coordinates": "real" if backend in ("pymupdf", "pdfplumber") else "synthetic",
         "body_font_size": body_size,
         "single_column_pages": sum(1 for v in page_column_counts.values() if v <= 1),
         "two_column_pages": sum(1 for v in page_column_counts.values() if v == 2),
@@ -1245,6 +1257,10 @@ def parse(path, render=False, ocr="auto"):
         state, reasons = "partial", ["scanned pages without text layer: %d/%d" % (len(no_text_pages), n_pages)]
     elif ocr_pages:
         state, reasons = "partial", ["%d page(s) read by OCR; characters may be misrecognised" % len(ocr_pages)]
+    elif backend not in ("pymupdf", "pdfplumber"):
+        state = "partial"
+        reasons = ["no layout backend (PyMuPDF/pdfplumber missing): reading order is line-based and "
+                   "bbox values are synthetic, so verify positions against the PDF"]
     elif quality["text_coverage"] < 0.05:
         state, reasons = "partial", ["very low text coverage"]
 

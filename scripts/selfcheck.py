@@ -86,6 +86,9 @@ def run_checks(result, case=None):
     if no_text_pages:
         add("scanned_pages_flagged", state == "partial",
             "pages without text: %s" % no_text_pages[:10])
+    if quality.get("coordinates") == "synthetic":
+        add("synthetic_coords_flagged", state == "partial",
+            "bbox is synthetic; status must be partial so the reader knows")
 
     if case is not None:
         add("case_matched", True, "case.json was readable")

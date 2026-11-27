@@ -134,7 +134,7 @@ evidence         证据行：id / type / page / bbox / quote
 | 整份无文字层且无 OCR | `status=partial`，报告页数、保留图表区域，明确"文本未臆造" |
 | 部分页无文字层 | 其余页正常解析，`quality.pages_without_text` 列出页号 |
 | 表格检不出 | 该区域文字以 `table_text` 保留，`quality.tables_detected` 如实计数 |
-| 非 PyMuPDF 后端 | 章节能识别但无 bbox 精度时，`warnings` 说明降级原因 |
+| 非 PyMuPDF 后端 | 章节能识别但无 bbox 精度时，`quality.coordinates` 标为 `synthetic`、`status` 降为 `partial`，`warnings` 说明降级原因 |
 | 解析崩溃 | 捕获异常写 `status=failed` + traceback 尾部，退出码 5 |
 
 **不要**为了"看起来完整"而补写未提取到的内容；`partial` 是合法且被鼓励的结果。

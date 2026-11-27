@@ -123,14 +123,21 @@ def first_existing(paths, base_dirs):
 
 
 def locate_pdf(case, case_path, explicit):
+    """Find the case PDF without ever wandering into an unrelated directory.
+
+    Declared paths win. Only when nothing is declared or nothing resolves do we
+    scan /input and the case directory — never the shell's current directory,
+    which may hold unrelated PDFs and would silently parse the wrong paper.
+    """
     if explicit:
         return explicit, "cli"
-    base_dirs = [os.path.dirname(os.path.abspath(case_path)), "/input", "./input", "."]
+    case_dir = os.path.dirname(os.path.abspath(case_path)) if case_path else "."
+    search_dirs = ["/input", "./input", case_dir]
     declared = find_paths(case, ".pdf") if case else []
-    hit = first_existing(declared, base_dirs)
+    hit = first_existing(declared, search_dirs)
     if hit:
         return hit, "case.json"
-    for base in ("/input", "./input", os.path.dirname(os.path.abspath(case_path)), "."):
+    for base in search_dirs:
         for pattern in ("*.pdf", "*/*.pdf"):
             for cand in sorted(glob.glob(os.path.join(base, pattern))):
                 return cand, "scan"

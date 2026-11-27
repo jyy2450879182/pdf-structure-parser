@@ -34,7 +34,7 @@
 | 字段 | 说明 |
 |---|---|
 | `id` | `b0001` 形式，稳定序号 |
-| `type` | `heading` / `paragraph` / `table` / `table_text` / `caption` / `equation` / `reference` / `list` / `footnote` / `figure_text` |
+| `type` | `heading` / `paragraph` / `table` / `table_text` / `caption` / `equation` / `reference` / `list` / `footnote` / `author` / `figure_text` |
 | `level` | 标题层级 1–4，非标题为 0 |
 | `text` | 已做连字符回接与空白归一的文本；公式保留 `^{}` / `_{}` |
 | `page` / `bbox` | 回指位置 |
@@ -64,6 +64,7 @@
 | `header_footer_lines_removed` | 被剔除的页眉页脚行数 |
 | `ocr_pages` | 走 OCR 的页号 |
 | `single_column_pages` / `two_column_pages` / `multi_column_pages` | 版式统计 |
+| `coordinates` | `real`（来自 PyMuPDF/pdfplumber 的真实 bbox）或 `synthetic`（纯文本后端，坐标只为排序占位） |
 | `body_font_size` | 正文主字号 |
 
 ## 为什么同时给 markdown 与 full_text
