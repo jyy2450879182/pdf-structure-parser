@@ -22,6 +22,32 @@ def page_dims(result):
             for p in result.get("pages", [])}
 
 
+def install_checks(skill_dir):
+    """Verify the Skill itself is intact, not just the result.json.
+
+    A half-copied skill (SKILL.md without scripts/, or a missing reference file)
+    fails in confusing ways at run time; these checks say exactly what is missing.
+    """
+    import re
+    checks = []
+    skill_md = os.path.join(skill_dir, "SKILL.md")
+    exists = os.path.isfile(skill_md)
+    checks.append({"code": "skill_md_present", "ok": exists, "detail": skill_md})
+    if not exists:
+        return checks
+    with open(skill_md, encoding="utf-8") as fh:
+        text = fh.read()
+    name = re.search(r"^name:\s*(\S+)", text, re.M)
+    desc = re.search(r"^description:\s*\S+", text, re.M)
+    checks.append({"code": "skill_frontmatter", "ok": bool(name and desc),
+                   "detail": "name=%s description=%s" % (bool(name), bool(desc))})
+    refs = sorted(set(re.findall(r"(?:scripts|reference|examples)/[\w\-./]+", text)))
+    missing = [r for r in refs if not os.path.exists(os.path.join(skill_dir, r.replace("/", os.sep)))]
+    checks.append({"code": "skill_references", "ok": not missing,
+                   "detail": "missing: %s" % missing[:5] if missing else "%d references resolve" % len(refs)})
+    return checks
+
+
 def run_checks(result, case=None):
     checks = []
 
@@ -107,9 +133,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--result", default="/app/output/result.json")
     ap.add_argument("--case", default="")
+    ap.add_argument("--skill-dir", default="",
+                    help="Skill root to verify (default: the directory above scripts/)")
     args = ap.parse_args(argv)
+
+    skill_dir = args.skill_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    install = install_checks(skill_dir)
+
     if not os.path.isfile(args.result):
-        print(json.dumps({"pass": False, "failures": ["result.json missing"], "path": args.result},
+        print(json.dumps({"pass": False, "failures": ["result.json missing"],
+                          "path": args.result, "install_checks": install},
                          ensure_ascii=False, indent=1))
         return 2
     with open(args.result, "r", encoding="utf-8") as fh:
@@ -119,7 +152,13 @@ def main(argv=None):
         with open(args.case, "r", encoding="utf-8") as fh:
             case = json.load(fh)
     report = run_checks(result, case)
+    report["checks"] = install + report["checks"]
+    bad = [c for c in report["checks"] if not c["ok"]]
+    report["pass"] = not bad
+    report["failures"] = [c["code"] for c in bad]
+    report["total_checks"] = len(report["checks"])
     report["path"] = os.path.abspath(args.result)
+    report["skill_dir"] = skill_dir
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0 if report["pass"] else 1
 
